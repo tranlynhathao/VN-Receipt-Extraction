@@ -91,6 +91,10 @@ def main() -> None:
     for name in a.split.split(","):
         ids = splits[name][: a.limit] if a.limit else splits[name]
         preds, costs, lat = {}, [], []
+        missing = [r for r in ids if kind == "text" and r not in records]
+        if missing:  # the OCR job has not read these yet: score only the rest, and say so
+            print(f"{name}: {len(missing)} receipts have no OCR output and are left out")
+            ids = [r for r in ids if r not in missing]
         for i, rid in enumerate(ids, 1):
             if kind == "fields":
                 rec = records.get(rid, {})
@@ -114,11 +118,13 @@ def main() -> None:
             res = json.loads(out.read_text(encoding="utf-8"))
             preds[rid] = res["pred"]
             costs.append(res["cost_usd"])
-            lat.append(res["latency_s"] + res.get("ocr_seconds", 0.0))
+            ocr_s = records[rid].get("seconds", 0.0) if kind == "text" else 0.0  # the OCR run being scored
+            lat.append(res["latency_s"] + ocr_s)
         all_preds.update(preds)
         s = summary({r: gts[r] for r in ids}, preds)
         s["cost_usd_per_receipt"] = sum(costs) / len(costs)
         s["latency_s_median"] = sorted(lat)[len(lat) // 2]
+        s["missing"] = len(missing)
         report["splits"][name] = s
         print(f"{name}: field accuracy {s['field_accuracy']:.3f}, receipt {s['receipt_accuracy']:.3f}")
     print(f"ledger total ${spent(ledger):.4f}")
