@@ -1,0 +1,20 @@
+<!doctype html><html lang=vi><meta charset=utf-8><style>
+@font-face{font-family:BVP;src:url(../../web/fonts/be-vietnam-pro-regular.woff2);font-weight:400}
+@font-face{font-family:BVP;src:url(../../web/fonts/be-vietnam-pro-semibold.woff2);font-weight:600}
+@font-face{font-family:BVP;src:url(../../web/fonts/be-vietnam-pro-bold.woff2);font-weight:700}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 BVP,sans-serif;color:#1b1d22}
+:root{--seller:#1f3fae;--address:#0b6b5d;--date:#9a5208;--time:#6b3fa8;--total:#b0232c}
+.crop{background-image:url(../../web/samples/ca-phe.jpg);background-repeat:no-repeat;border-radius:3px}
+</style><script>const d={"width": 1680, "height": 1740, "fields": {"seller": {"printed": "CÀ PHÊ GÓC PHỐ ĐỎ", "value": "CÀ PHÊ GÓC PHỐ ĐỎ", "boxes": [[549.2, 189.0, 1171.8, 271.9]]}, "address": {"printed": "45 Ngõ Trạm, Hoàn Kiếm, Hà Nội", "value": "45 Ngõ Trạm, Hoàn Kiếm, Hà Nội", "boxes": [[466.3, 259.6, 1250.6, 331.7]]}, "date": {"printed": "03/12/2026", "value": "2026-12-03", "boxes": [[829.2, 595.4, 1115.0, 670.2]]}, "time": {"printed": "09:58", "value": "09:58", "boxes": [[539.4, 595.4, 693.5, 670.2]]}, "total": {"printed": "181.000", "value": 181000, "boxes": [[1121.5, 1303.6, 1333.5, 1353.9]]}}, "model": "gpt-6-luna", "cost_usd": 0.000389, "latency_s": {"read": 2.062, "locate": 2.112}};const N={"seller": "Tên cửa hàng", "address": "Địa chỉ", "date": "Ngày", "time": "Giờ", "total": "Tổng tiền"};
+function crop(el,b,h){const [x0,y0,x1,y1]=b;const pad=(y1-y0)*.35;const s=h/((y1-y0)+2*pad);const w=(x1-x0+2*pad)*s;
+el.style.width=Math.min(w,el.parentElement.clientWidth||9999)+'px';el.style.height=h+'px';el.style.backgroundSize=(d.width*s)+'px auto';el.style.backgroundPosition=(-(x0-pad)*s)+'px '+(-(y0-pad)*s)+'px';}
+function boxes(frame){for(const [k,f] of Object.entries(d.fields))for(const b of f.boxes){const e=document.createElement('div');e.className='box';e.style.cssText=`--c:var(--${k});left:${b[0]/d.width*100}%;top:${b[1]/d.height*100}%;width:${(b[2]-b[0])/d.width*100}%;height:${(b[3]-b[1])/d.height*100}%`;frame.append(e)}}
+</script><style>
+body{background:#e9e6df}.top{padding:16px 48px;font-weight:600}
+.stage{position:relative;width:1180px;margin:0 auto;height:760px}
+.frame{position:absolute;left:50%;top:10px;transform:translateX(-50%);line-height:0;width:520px}.frame img{width:100%;display:block;box-shadow:0 2px 12px rgba(0,0,0,.18)}
+.box{position:absolute;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 10%,transparent)}
+.note{position:absolute;width:250px;font-size:14px}.note b{display:block;font-size:19px;color:var(--c)}.note span{color:#4b4f57;font-size:12px;font-weight:600}
+svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+</style><div class=top>Đọc hóa đơn</div><div class=stage id=st><svg id=sv></svg><div class=frame id=fr><img src=../../web/samples/ca-phe.jpg></div></div>
+<script>boxes(fr);requestAnimationFrame(()=>{const fb=fr.getBoundingClientRect(),sb=st.getBoundingClientRect();let iL=0,iR=0;for(const [k,f] of Object.entries(d.fields)){const b=f.boxes[0];const by=fb.top-sb.top+(b[1]+b[3])/2/d.height*fb.height;const left=(k=='seller'||k=='address'||k=='date');const n=document.createElement('div');n.className='note';n.style.setProperty('--c',`var(--${k})`);n.innerHTML=`<span>${N[k]}</span><b>${f.printed}</b>`;const y=left?60+iL++*150:250+iR++*160;n.style.top=y+'px';n.style.left=left?'40px':'890px';st.append(n);const bx=left?fb.left-sb.left+b[0]/d.width*fb.width:fb.left-sb.left+b[2]/d.width*fb.width;const nx=left?290:885;sv.insertAdjacentHTML('beforeend',`<path d="M${nx} ${y+24} L${bx} ${by}" stroke="var(--${k})" stroke-width="1.5" fill="none"/>`)}})</script></html>
