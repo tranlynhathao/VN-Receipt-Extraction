@@ -15,6 +15,8 @@ from rapidfuzz import fuzz
 from vndoc.normalize import fold
 
 TEXT_MATCH = 80  # partial_ratio on folded text for a line to count as part of a text value
+# captions of the amount due, folded; a subtotal can print the same number on an earlier line
+DUE = ("thanh toan", "t toan", "phai tra", "tong cong", "can tra", "total")
 
 
 @dataclass
@@ -58,12 +60,18 @@ def digit_span(text: str, want: str) -> tuple[int, int] | None:
     return (m.start(), m.end()) if m else None
 
 
+def is_due(lines: list[Line], amount: Line) -> bool:
+    """Whether the amount's own line, or a line beside it on the same row, is captioned as the amount due."""
+    row = [o for o in lines if abs(o.cy - amount.cy) <= amount.h * 0.6 and o.x0 <= amount.x1]
+    return any(k in fold(o.text) for o in row for k in DUE)
+
+
 def locate_number(lines: list[Line], value: str, prefer: str) -> list[list[float]]:
     """A date, time or amount: the line whose digits hold the value's digits, cut to that part.
 
     `prefer` breaks ties between several such lines: "exact" for an amount (a line that is just the
-    number, the topmost first, since the amount due is printed before the cash and change lines),
-    "first" otherwise.
+    number, one captioned as the amount due before others, then the topmost, since the amount due is
+    printed before the cash and change lines), "first" otherwise.
     """
     want = digits(value)
     if len(want) < 2:
@@ -73,7 +81,7 @@ def locate_number(lines: list[Line], value: str, prefer: str) -> list[list[float
         where = digit_span(line.text, want)
         if where:
             extra = len(digits(line.text)) - len(want)
-            key = (extra, line.y0) if prefer == "exact" else (line.y0, extra)
+            key = (extra, not is_due(lines, line), line.y0) if prefer == "exact" else (line.y0, extra)
             hits.append((key, line, where))
     if not hits:
         return []

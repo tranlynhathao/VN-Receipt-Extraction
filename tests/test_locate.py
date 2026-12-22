@@ -41,3 +41,13 @@ def test_a_time_does_not_match_inside_a_longer_number():
 def test_a_value_that_is_not_printed_gets_no_box():
     assert locate(LINES, "seller", "Cửa hàng khác hẳn") == []
     assert locate(LINES, "total", None) == []
+
+
+def test_the_amount_due_wins_over_a_subtotal_with_the_same_number():
+    lines = [
+        Line("Tong tien hang:", 100, 800, 400, 830),
+        Line("181.000", 600, 800, 760, 830),
+        Line("TONG THANH TOAN:", 100, 850, 420, 880),
+        Line("181.000", 600, 852, 760, 882),
+    ]
+    assert locate(lines, "total", "181.000") == [[600, 852, 760, 882]]
