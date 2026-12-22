@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đọc hóa đơn bán lẻ tiếng Việt</title>
+<meta name="description" content="Tải ảnh hóa đơn lên: tên cửa hàng, địa chỉ, ngày, giờ và tổng tiền được đọc ra và khoanh trên ảnh.">
+<meta name="vndoc-api" content="https://tranlynhathao--vn-receipt-reader-web.us-east.modal.run">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/be-vietnam-pro-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/be-vietnam-pro-semibold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="./">
+      <svg class="ico" aria-hidden="true"><use href="icons.svg#i-scan-text"/></svg>
+      <span>Đọc hóa đơn</span>
+    </a>
+    <nav class="top-nav" aria-label="Liên kết">
+      <a href="#danh-gia">Đánh giá</a>
+      <a href="https://github.com/tranlynhathao/VN-Receipt-Extraction">Mã nguồn
+        <svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#i-external-link"/></svg></a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="intro">
+    <h1>Đọc hóa đơn bán lẻ, khoanh đúng chỗ in</h1>
+    <p>Tải ảnh chụp một hóa đơn lên. Mô hình thị giác đọc năm trường: tên cửa hàng, địa chỉ, ngày, giờ, tổng tiền. Mỗi giá trị được tìm lại trên ảnh và khoanh đúng dòng in ra nó, để bạn đối chiếu bằng mắt.</p>
+  </section>
+
+  <section class="desk" aria-label="Bàn đọc hóa đơn">
+    <div class="stage" id="stage">
+      <label class="drop" id="drop" for="file">
+        <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <svg class="drop-ico" aria-hidden="true"><use href="icons.svg#i-upload"/></svg>
+        <span class="drop-title">Kéo ảnh hóa đơn vào đây</span>
+        <span class="drop-sub">hoặc <u>chọn ảnh từ máy</u> · JPG, PNG, WebP, tối đa 8&nbsp;MB</span>
+      </label>
+      <div class="samples" id="samples">
+        <span class="samples-label">Chưa có ảnh? Thử hóa đơn mẫu</span>
+        <button class="sample" type="button" data-src="samples/tap-hoa.jpg">
+          <img src="samples/tap-hoa.jpg" alt="" width="56" height="82" loading="lazy">
+          <span><b>Tạp hóa</b><small>hóa đơn dài, có giảm giá</small></span>
+        </button>
+        <button class="sample" type="button" data-src="samples/ca-phe.jpg">
+          <img src="samples/ca-phe.jpg" alt="" width="56" height="58" loading="lazy">
+          <span><b>Quán cà phê</b><small>giờ vào và giờ in khác nhau</small></span>
+        </button>
+      </div>
+      <figure class="sheet" id="sheet" hidden>
+        <div class="frame" id="frame">
+          <img id="photo" alt="Ảnh hóa đơn đã tải lên">
+          <div class="boxes" id="boxes" aria-hidden="true"></div>
+          <div class="scan" id="scan" aria-hidden="true"></div>
+        </div>
+      </figure>
+    </div>
+
+    <aside class="panel" aria-live="polite">
+      <div class="status" id="status" data-state="idle">
+        <svg class="ico status-ico" aria-hidden="true"><use id="status-use" href="icons.svg#i-info"/></svg>
+        <span id="status-text">Kết quả sẽ hiện ở đây sau khi đọc.</span>
+      </div>
+      <ol class="fields" id="fields">
+        <li class="field" data-field="seller">
+          <span class="key"><svg class="ico" aria-hidden="true"><use href="icons.svg#i-store"/></svg>Tên cửa hàng</span>
+          <span class="val">—</span><span class="note"></span>
+        </li>
+        <li class="field" data-field="address">
+          <span class="key"><svg class="ico" aria-hidden="true"><use href="icons.svg#i-map-pin"/></svg>Địa chỉ</span>
+          <span class="val">—</span><span class="note"></span>
+        </li>
+        <li class="field" data-field="date">
+          <span class="key"><svg class="ico" aria-hidden="true"><use href="icons.svg#i-calendar"/></svg>Ngày</span>
+          <span class="val">—</span><span class="note"></span>
+        </li>
+        <li class="field" data-field="time">
+          <span class="key"><svg class="ico" aria-hidden="true"><use href="icons.svg#i-clock"/></svg>Giờ</span>
+          <span class="val">—</span><span class="note"></span>
+        </li>
+        <li class="field" data-field="total">
+          <span class="key"><svg class="ico" aria-hidden="true"><use href="icons.svg#i-banknote"/></svg>Tổng tiền</span>
+          <span class="val val-total">—</span><span class="note"></span>
+        </li>
+      </ol>
+      <p class="meta" id="meta"></p>
+      <div class="actions" id="actions" hidden>
+        <button type="button" class="btn" id="copy">Sao chép JSON</button>
+        <button type="button" class="btn btn-quiet" id="again">Đọc ảnh khác</button>
+      </div>
+      <p class="privacy">
+        <svg class="ico ico-sm" aria-hidden="true"><use href="icons.svg#i-lock"/></svg>
+        Ảnh được gửi tới máy chủ demo và tới OpenAI để đọc, không được lưu lại. Đừng tải lên hóa đơn có thông tin bạn không muốn chia sẻ.
+      </p>
+    </aside>
+  </section>
+
+  <section class="eval" id="danh-gia">
+    <h2>Mô hình này đọc đúng đến đâu?</h2>
+    <p class="lede">Bảy cách đọc được chấm trên cùng 40 hóa đơn chọn ngẫu nhiên từ tập test của MC-OCR&nbsp;2021, sau khi nhãn của các hóa đơn này được rà lại bằng mắt. Con số là tỉ lệ trường đọc đúng; trong ngoặc là khoảng tin cậy 95%.</p>
+    <div class="table-wrap">
+      <table class="scores">
+        <thead>
+          <tr><th scope="col">Cách đọc</th><th scope="col">Loại</th><th scope="col" class="num">Đọc đúng</th><th scope="col" class="bar-col"><span class="sr">Biểu đồ</span></th></tr>
+        </thead>
+        <tbody>
+          <tr class="is-demo"><th scope="row">gpt-6-luna đọc thẳng từ ảnh <small>dùng trong demo này</small></th><td>LLM thị giác</td><td class="num">0,888 <small>(0,82–0,95)</small></td><td class="bar-col"><span class="bar" style="--v:.888"></span></td></tr>
+          <tr><th scope="row">GLM-OCR, rồi gpt-6-luna trích trường</th><td>OCR mở + LLM</td><td class="num">0,876 <small>(0,82–0,93)</small></td><td class="bar-col"><span class="bar" style="--v:.876"></span></td></tr>
+          <tr><th scope="row">PaddleOCR-VL&nbsp;1.6, rồi gpt-6-luna</th><td>OCR mở + LLM</td><td class="num">0,736 <small>(0,64–0,83)</small></td><td class="bar-col"><span class="bar" style="--v:.736"></span></td></tr>
+          <tr><th scope="row">SenOCR-vi, rồi gpt-6-luna</th><td>OCR mở + LLM</td><td class="num">0,691 <small>(0,59–0,79)</small></td><td class="bar-col"><span class="bar" style="--v:.691"></span></td></tr>
+          <tr><th scope="row">GLM-OCR tự trích trường</th><td>OCR mở</td><td class="num">0,685 <small>(0,60–0,76)</small></td><td class="bar-col"><span class="bar" style="--v:.685"></span></td></tr>
+          <tr><th scope="row">YOLO + VietOCR <small>pipeline của khóa học</small></th><td>Huấn luyện riêng</td><td class="num">0,685 <small>(0,57–0,79)</small></td><td class="bar-col"><span class="bar" style="--v:.685"></span></td></tr>
+          <tr><th scope="row">YOLO + CRNN <small>pipeline của khóa học</small></th><td>Huấn luyện riêng</td><td class="num">0,635 <small>(0,51–0,74)</small></td><td class="bar-col"><span class="bar" style="--v:.635"></span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="notes">
+      <p><b>Hai cách đầu ngang nhau</b> trên mẫu này: khoảng tin cậy chồng lên nhau. Đọc thẳng từ ảnh nhanh hơn (khoảng 2 giây mỗi hóa đơn so với 11–14 giây) và không cần GPU.</p>
+      <p><b>Nhãn gốc có lỗi.</b> Khi rà lại, khoảng một phần sáu số trường được kiểm có nhãn sai hoặc thiếu; các bản sửa và lý do nằm trong <a href="https://github.com/tranlynhathao/VN-Receipt-Extraction/blob/main/eval/label_fixes.jsonl">eval/label_fixes.jsonl</a>.</p>
+      <p><b>Khung trên ảnh</b> đến từ một mô hình OCR nhỏ chạy trên CPU (RapidOCR): giá trị nào mô hình thị giác đọc ra mà không tìm thấy dòng chữ khớp trên ảnh thì không có khung, và đáng được kiểm lại.</p>
+      <p><b>Hóa đơn mẫu</b> là hóa đơn tự vẽ của cửa hàng hư cấu; ảnh MC-OCR không được phân phối lại ở đây.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Dự án học tập dựa trên đề tài của khóa AIO (AI VIET NAM). Dữ liệu: MC-OCR&nbsp;2021. Phông Be Vietnam Pro và Inter (OFL), biểu tượng Lucide (ISC).</p>
+</footer>
+
+<script src="app.js" defer></script>
+</body>
+</html>
