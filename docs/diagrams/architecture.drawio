@@ -73,7 +73,7 @@
         <mxCell id="split" value="&lt;b&gt;Split by store&lt;/b&gt;&lt;br&gt;train 753 · val 100&lt;br&gt;test, seen stores 150&lt;br&gt;test, unseen stores 150" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#166534;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="1">
           <mxGeometry x="220" y="383" width="185" height="100" as="geometry"/>
         </mxCell>
-        <mxCell id="s1" value="&lt;b&gt;Course pipeline&lt;/b&gt;: YOLO11s field detector + CRNN or VietOCR, trained on train" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#166534;fontFamily=Helvetica;fontSize=14;align=left;spacingLeft=8;" vertex="1" parent="1">
+        <mxCell id="s1" value="&lt;b&gt;Two-stage OCR&lt;/b&gt;: YOLO11s field detector + CRNN or VietOCR, trained on train" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#166534;fontFamily=Helvetica;fontSize=14;align=left;spacingLeft=8;" vertex="1" parent="1">
           <mxGeometry x="435" y="350" width="300" height="60" as="geometry"/>
         </mxCell>
         <mxCell id="s2" value="&lt;b&gt;Open OCR + LLM&lt;/b&gt;: GLM-OCR,&lt;br&gt;PaddleOCR-VL or SenOCR, then gpt-6-luna" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#166534;fontFamily=Helvetica;fontSize=14;align=left;spacingLeft=8;" vertex="1" parent="1">

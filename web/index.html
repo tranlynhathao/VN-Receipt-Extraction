@@ -144,14 +144,14 @@
           <tr><th scope="row">PaddleOCR-VL&nbsp;1.6, rồi gpt-6-luna</th><td class="col-kind">OCR mở + LLM</td><td class="num">0,736 <small>0,64–0,83</small></td><td class="ci-col"><span class="ci" style="--lo:.64;--v:.736;--hi:.83"></span></td></tr>
           <tr><th scope="row">SenOCR-vi, rồi gpt-6-luna</th><td class="col-kind">OCR mở + LLM</td><td class="num">0,691 <small>0,59–0,79</small></td><td class="ci-col"><span class="ci" style="--lo:.59;--v:.691;--hi:.79"></span></td></tr>
           <tr><th scope="row">GLM-OCR tự trích trường</th><td class="col-kind">OCR mở</td><td class="num">0,685 <small>0,60–0,76</small></td><td class="ci-col"><span class="ci" style="--lo:.60;--v:.685;--hi:.76"></span></td></tr>
-          <tr><th scope="row">YOLO + VietOCR <small>pipeline của khóa học</small></th><td class="col-kind">Huấn luyện riêng</td><td class="num">0,685 <small>0,57–0,79</small></td><td class="ci-col"><span class="ci" style="--lo:.57;--v:.685;--hi:.79"></span></td></tr>
-          <tr><th scope="row">YOLO + CRNN <small>pipeline của khóa học</small></th><td class="col-kind">Huấn luyện riêng</td><td class="num">0,635 <small>0,51–0,74</small></td><td class="ci-col"><span class="ci" style="--lo:.51;--v:.635;--hi:.74"></span></td></tr>
+          <tr><th scope="row">YOLO + VietOCR <small>pipeline hai bước</small></th><td class="col-kind">Huấn luyện riêng</td><td class="num">0,685 <small>0,57–0,79</small></td><td class="ci-col"><span class="ci" style="--lo:.57;--v:.685;--hi:.79"></span></td></tr>
+          <tr><th scope="row">YOLO + CRNN <small>pipeline hai bước</small></th><td class="col-kind">Huấn luyện riêng</td><td class="num">0,635 <small>0,51–0,74</small></td><td class="ci-col"><span class="ci" style="--lo:.51;--v:.635;--hi:.74"></span></td></tr>
         </tbody>
       </table>
     </div>
     <div class="notes">
       <p><b>Hai cách đầu có điểm gần nhau</b> (0,888 và 0,876); chưa có phép so sánh từng cặp hóa đơn nên trang này không xếp hạng chúng. Đọc thẳng từ ảnh nhanh hơn (khoảng 2 giây mỗi hóa đơn so với 11–14 giây) và không cần GPU, nên demo dùng cách này.</p>
-      <p><b>Pipeline của khóa học thuộc lòng bố cục.</b> Trên toàn tập test, nó đọc đúng 0,84–0,86 ở các cửa hàng đã gặp khi huấn luyện nhưng chỉ 0,40–0,51 ở cửa hàng mới.</p>
+      <p><b>Pipeline hai bước thuộc lòng bố cục.</b> Trên toàn tập test, nó đọc đúng 0,84–0,86 ở các cửa hàng đã gặp khi huấn luyện nhưng chỉ 0,40–0,51 ở cửa hàng mới.</p>
       <p><b>Nhãn gốc có lỗi.</b> Khi rà lại, khoảng một phần sáu số trường được kiểm có nhãn sai hoặc thiếu; 110 bản sửa kèm lý do nằm trong <a href="https://github.com/tranlynhathao/VN-Receipt-Extraction/blob/main/eval/label_fixes.jsonl">eval/label_fixes.jsonl</a>.</p>
       <p><b>Hóa đơn mẫu</b> là hóa đơn tự vẽ của cửa hàng hư cấu; ảnh MC-OCR không được phân phối lại ở đây.</p>
     </div>
@@ -159,7 +159,7 @@
 </main>
 
 <footer class="foot">
-  <p>Dự án học tập dựa trên đề tài của khóa AIO (AI VIET NAM). Dữ liệu đánh giá: MC-OCR&nbsp;2021. Phông Be Vietnam Pro và Inter (OFL), biểu tượng Lucide (ISC).</p>
+  <p>Dữ liệu đánh giá: MC-OCR&nbsp;2021. Phông Be Vietnam Pro và Inter (OFL), biểu tượng Lucide (ISC).</p>
 </footer>
 
 <script src="app.js" defer></script>

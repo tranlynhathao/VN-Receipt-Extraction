@@ -1,4 +1,4 @@
-"""The two-stage pipeline of the course (AIO2025 project 7.2) as a baseline, on a GPU (Kaggle T4).
+"""A two-stage field detection and recognition pipeline as a baseline, on a GPU (Kaggle T4).
 
 1. A YOLO11 detector is trained on the train split to find the four field regions directly
    (seller, address, timestamp, total), using the annotated boxes.
