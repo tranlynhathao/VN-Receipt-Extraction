@@ -51,3 +51,9 @@ def test_extraction_is_normalised_like_the_ground_truth():
         }
     ).normalised()
     assert {k: e[k] for k in GT["a"]} == GT["a"]
+
+
+def test_an_accepted_reading_list_scores_the_closest_one():
+    assert field_scores("time", ["18:13", "18:27"], "18:27")["exact"] == 1.0
+    assert field_scores("time", ["18:13", "18:27"], "18:20")["exact"] == 0.0
+    assert field_scores("seller", ["THE BLUES", "INDOCHINA PLAZA"], "The Blues")["anls"] == 1.0

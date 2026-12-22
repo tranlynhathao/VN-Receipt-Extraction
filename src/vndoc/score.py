@@ -18,6 +18,10 @@ TEXT_FIELDS = ("seller", "address")
 
 
 def field_scores(field: str, gt, pred) -> dict:
+    """`gt` may be a list of accepted readings (an audited field printed twice, such as the
+    entry and exit time); the prediction is scored against the closest one."""
+    if isinstance(gt, list):
+        return max((field_scores(field, g, pred) for g in gt), key=lambda s: (s["anls"], s["exact"]))
     if field in TEXT_FIELDS:
         a, b = N.fold(gt), N.fold(pred)
         if not b:
