@@ -1,0 +1,119 @@
+<mxfile host="drawio">
+  <diagram id="arch" name="Architecture">
+    <mxGraphModel dx="1200" dy="600" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1140" pageHeight="600" background="#FFFFFF" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="bandDemo" value="Demo: reading one receipt" style="rounded=1;arcSize=3;fillColor=#F5F7FF;strokeColor=#C7D2FE;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontFamily=Helvetica;fontSize=15;fontStyle=1;fontColor=#1F3FAE;" vertex="1" parent="1">
+          <mxGeometry x="10" y="10" width="1120" height="290" as="geometry"/>
+        </mxCell>
+        <mxCell id="bandEval" value="Evaluation: MC-OCR 2021" style="rounded=1;arcSize=3;fillColor=#F6FBF7;strokeColor=#BBE5C8;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontFamily=Helvetica;fontSize=15;fontStyle=1;fontColor=#166534;" vertex="1" parent="1">
+          <mxGeometry x="10" y="315" width="1120" height="275" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="user" value="Visitor" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#E0E7FF;strokeColor=#1F3FAE;fontFamily=Helvetica;fontSize=15;" vertex="1" parent="1">
+          <mxGeometry x="40" y="92" width="36" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="page" value="&lt;b&gt;Demo page&lt;/b&gt;&lt;br&gt;static, on GitHub Pages&lt;br&gt;photo made upright,&lt;br&gt;at most 2000 px" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3FAE;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="100" y="76" width="185" height="98" as="geometry"/>
+        </mxCell>
+        <mxCell id="api" value="API on Modal (CPU, stops when idle)" style="swimlane;startSize=28;rounded=1;arcSize=6;html=1;fillColor=#1F3FAE;fontColor=#FFFFFF;strokeColor=#1F3FAE;swimlaneFillColor=#FFFFFF;fontFamily=Helvetica;fontSize=15;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="335" y="45" width="325" height="240" as="geometry"/>
+        </mxCell>
+        <mxCell id="a1" value="① Check the file and the visitor's quota" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="api">
+          <mxGeometry y="34" width="325" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="a2" value="② Ask the vision LLM for the five values" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="api">
+          <mxGeometry y="68" width="325" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="a3" value="③ At the same time, find the text lines" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="api">
+          <mxGeometry y="102" width="325" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="a4" value="④ Match each value to the line that&lt;br&gt;prints it (folded text, or digits) → box" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="api">
+          <mxGeometry y="136" width="325" height="44" as="geometry"/>
+        </mxCell>
+        <mxCell id="a5" value="⑤ Normalise date, time, amount" style="text;html=1;align=left;verticalAlign=middle;spacingLeft=8;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="api">
+          <mxGeometry y="182" width="325" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="llm" value="&lt;b&gt;OpenAI gpt-6-luna&lt;/b&gt;&lt;br&gt;reads the image,&lt;br&gt;JSON schema output" style="ellipse;shape=cloud;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#B45309;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="700" y="45" width="215" height="125" as="geometry"/>
+        </mxCell>
+        <mxCell id="ocr" value="&lt;b&gt;RapidOCR&lt;/b&gt; (PP-OCRv4, ONNX)&lt;br&gt;in the same container:&lt;br&gt;text lines and their positions" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3FAE;dashed=1;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="700" y="190" width="215" height="84" as="geometry"/>
+        </mxCell>
+        <mxCell id="out" value="&lt;b&gt;Answer&lt;/b&gt;&lt;br&gt;per field: the value as printed, its normalised form, boxes on the photo&lt;br&gt;&lt;br&gt;nothing is stored" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#FFFFFF;strokeColor=#1F3FAE;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="945" y="80" width="170" height="150" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e1" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1F3FAE;endArrow=block;endFill=1;" edge="1" parent="1" source="user" target="page">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" value="photo" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1F3FAE;endArrow=block;endFill=1;fontFamily=Helvetica;fontSize=13;labelBackgroundColor=none;verticalAlign=bottom;exitX=1;exitY=0.255;exitDx=0;exitDy=0;entryX=0;entryY=0.233;entryDx=0;entryDy=0;" edge="1" parent="1" source="page" target="api">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" value="result" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1F3FAE;endArrow=block;endFill=1;fontFamily=Helvetica;fontSize=13;labelBackgroundColor=none;verticalAlign=bottom;exitX=0;exitY=0.445;exitDx=0;exitDy=0;entryX=1;entryY=0.776;entryDx=0;entryDy=0;" edge="1" parent="1" source="api" target="page">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#B45309;endArrow=block;endFill=1;startArrow=block;startFill=1;exitX=1;exitY=0.37;exitDx=0;exitDy=0;entryX=0.07;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="api" target="llm">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e5" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1F3FAE;endArrow=block;endFill=1;startArrow=block;startFill=1;exitX=1;exitY=0.72;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="api" target="ocr">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e6" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1F3FAE;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="ocr" target="out">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e7" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#B45309;endArrow=block;endFill=1;exitX=0.96;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.25;entryDx=0;entryDy=0;" edge="1" parent="1" source="llm" target="out">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="data" value="&lt;b&gt;MC-OCR 2021&lt;/b&gt;&lt;br&gt;1,155 receipt photos,&lt;br&gt;field boxes and text" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fillColor=#DCFCE7;strokeColor=#166534;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="30" y="378" width="165" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="split" value="&lt;b&gt;Split by store&lt;/b&gt;&lt;br&gt;train 753 · val 100&lt;br&gt;test, seen stores 150&lt;br&gt;test, unseen stores 150" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#166534;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="220" y="383" width="185" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="s1" value="&lt;b&gt;Course pipeline&lt;/b&gt;: YOLO11s field detector + CRNN or VietOCR, trained on train" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#166534;fontFamily=Helvetica;fontSize=14;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="435" y="350" width="300" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="s2" value="&lt;b&gt;Open OCR + LLM&lt;/b&gt;: GLM-OCR,&lt;br&gt;PaddleOCR-VL or SenOCR, then gpt-6-luna" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#166534;fontFamily=Helvetica;fontSize=14;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="435" y="415" width="300" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="s3" value="&lt;b&gt;Vision LLM&lt;/b&gt;: gpt-6-luna reads the photo directly (the demo)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#1F3FAE;strokeWidth=2;fontFamily=Helvetica;fontSize=14;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="435" y="482" width="300" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="score" value="&lt;b&gt;Normalise and score&lt;/b&gt;&lt;br&gt;text: ANLS ≥ 0.9&lt;br&gt;date, time, total: exact&lt;br&gt;95% bootstrap CI by receipt" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#166534;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="770" y="390" width="180" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="audit" value="&lt;b&gt;Label audit&lt;/b&gt;&lt;br&gt;test labels checked by eye; 110 corrections in eval/label_fixes.jsonl" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#FFFFFF;strokeColor=#166534;fontFamily=Helvetica;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="970" y="380" width="148" height="130" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="f1" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#166534;endArrow=block;endFill=1;" edge="1" parent="1" source="data" target="split">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f2" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#166534;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="split" target="s1">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f3" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#166534;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="split" target="s2">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f4" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#166534;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="split" target="s3">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f5" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#166534;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="s1" target="score">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f6" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#166534;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="s2" target="score">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f7" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#166534;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="s3" target="score">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="f8" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#166534;endArrow=block;endFill=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="audit" target="score">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
