@@ -13,6 +13,7 @@ day for everyone).
 
 from __future__ import annotations
 
+import asyncio
 import io
 import os
 import time
@@ -137,7 +138,8 @@ def create_app() -> FastAPI:
     @app.post("/api/read")
     async def read(request: Request, image: UploadFile = File(...)) -> dict:
         data = await image.read(MAX_BYTES + 1)
-        img = open_image(data)
+        # decoding, OCR and the API call all run in the pool, so other requests are served meanwhile
+        img = await asyncio.wrap_future(pool.submit(open_image, data))
         who = request.client.host if request.client else "?"
         refused = quota.take(who)
         if refused:
@@ -149,10 +151,10 @@ def create_app() -> FastAPI:
 
         found = pool.submit(find_lines)
         try:
-            answer = pool.submit(reader().read, img).result()
+            answer = await asyncio.wrap_future(pool.submit(reader().read, img))
         except Exception as e:  # the API refused or timed out; the visitor sees a plain message
             raise HTTPException(502, "reader-failed") from e
-        lines, locate_s = found.result()
+        lines, locate_s = await asyncio.wrap_future(found)
         return assemble(answer, lines, img.size, locate_s)
 
     return app
