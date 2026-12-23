@@ -8,7 +8,7 @@ Read the seller, address, date, time and total from a photo of a Vietnamese reta
 
 ## Results
 
-The fairest comparison is on 40 test receipts drawn at random, whose labels were all checked by eye (field accuracy, 95% bootstrap interval by receipt):
+The fairest comparison is on 40 test receipts drawn at random, whose labels were all compared with the photo (field accuracy, 95% bootstrap interval by receipt):
 
 | System | Original labels | Audited labels |
 |---|---:|---:|
@@ -92,6 +92,7 @@ Deploy: `modal deploy deploy/modal_app.py`, then `python deploy/build_static.py 
 ## Limitations
 
 - The labels are noisy even after the audit: only the sampled and disputed fields were checked.
+- No human annotator has confirmed the label corrections yet. They were made in one pass, with the systems' answers in view, so the audited scores are provisional; the scores on the original labels do not depend on them.
 - The vision LLM sometimes completes an address from what is typical instead of what is printed (a district name changed to a nearby one), and sometimes drops a diacritic in a large heading. A box around the matching line makes such errors visible; it does not prevent them.
 - Dates are read day first, as Vietnamese receipts print them; a month-first date is normalised wrongly.
 - PaddleOCR-VL drops the right-hand column of some receipts, which costs it totals. VietOCR misreads boxes that are rotated more than a few degrees.

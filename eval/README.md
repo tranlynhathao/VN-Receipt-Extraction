@@ -19,7 +19,7 @@ Some annotations are wrong: a total that differs from the printed one, a seller 
 
 ## The label audit
 
-Two samples of test receipts were checked by hand against the photo, one field at a time.
+Two samples of test receipts were compared with the photo, one field at a time. This was one pass, and no human annotator has confirmed the corrections yet, so treat the audited scores as provisional.
 
 1. **A random sample**, 40 test receipts drawn with seed 2021, all five fields of each (200 fields). It estimates how often the annotation itself is wrong, without regard to any system. 32 fields (16%, 95% interval 9–24% by bootstrap over receipts) are wrong or not annotated although printed; 18 of the 40 receipts have at least one. Counting small typos as well, 22%.
 2. **Agreement disputes**, every test field where the two strongest systems (vision extraction with gpt-6-luna, and GLM-OCR text with gpt-6-luna) give the same answer and both disagree with the annotation: 76 fields on 64 receipts. On the 55 of those receipts not already in the random sample (65 fields), the annotation was wrong in 48 fields and right in 4, and 13 fields have two defensible readings.
