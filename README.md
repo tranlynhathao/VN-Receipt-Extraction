@@ -4,7 +4,7 @@ Read the seller, address, date, time and total from a photo of a Vietnamese reta
 
 **Live demo:** <https://tranlynhathao.github.io/VN-Receipt-Extraction/> (interface in Vietnamese; two invented sample receipts are provided)
 
-<img src="docs/img/demo.png" alt="The demo after reading a sample receipt: the photo on the left with five coloured boxes around the shop name, the two address lines, the date, the time and the total 154.500; on the right the five values as printed, the date normalised to 2026-11-14 and the total read as 154,500 dong." width="100%">
+<img src="docs/img/demo.png" alt="The demo page. On the left, a photo of a café receipt with five lines marked in orange. In the middle, a receipt printer has printed a slip with the shop name, address, date, time and the total 181.000, and under each value lies the strip of the photo it was read from. On the right, a torn-off slip of another shop, 154.500, sits on a receipt spike, with buttons to copy the table or download it as CSV." width="100%">
 
 ## Results
 
@@ -42,6 +42,8 @@ What the numbers say:
 Cost and latency are medians over the test set. GPU time on Kaggle is not counted in the cost.
 
 ## How the demo works
+
+The page prints the five values on a slip and sticks under each one the strip of the photo that shows it, so a reader can compare by eye. Slips can be torn off and collected; the collection is copied as a table or saved as CSV. Everything collected stays in the page and is gone when it is closed.
 
 <img src="docs/diagrams/architecture.svg" alt="Architecture. Demo: the visitor's photo goes from a static page on GitHub Pages to an API on Modal, which asks gpt-6-luna for the five values and, at the same time, runs RapidOCR to find the text lines; each value is matched to the line that prints it and comes back with its box. Evaluation: MC-OCR 2021 is split by store, three families of systems read the test receipts, and their answers are normalised and scored against labels corrected by a label audit." width="100%">
 
@@ -100,4 +102,4 @@ Deploy: `modal deploy deploy/modal_app.py`, then `python deploy/build_static.py 
 
 ## Licences
 
-Code: Apache 2.0 (`LICENSE`). MC-OCR 2021 images and annotations are not redistributed here; the sample receipts in `web/samples/` are drawn by `deploy/sample_receipts.py` for invented shops. RapidOCR and the PP-OCR models are Apache 2.0. Ultralytics (AGPL-3.0) is installed only inside the Kaggle training job and is not part of this repository. Fonts: Be Vietnam Pro and Inter (SIL OFL); icons: Lucide (ISC).
+Code: Apache 2.0 (`LICENSE`). MC-OCR 2021 images and annotations are not redistributed here; the sample receipts in `web/samples/` are drawn by `deploy/sample_receipts.py` for invented shops. RapidOCR and the PP-OCR models are Apache 2.0. Ultralytics (AGPL-3.0) is installed only inside the Kaggle training job and is not part of this repository. Fonts: Handjet (a static cut) and Sono, both SIL OFL.

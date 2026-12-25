@@ -27,3 +27,14 @@ jobs:
         run: uv run pytest -q
       - name: Build the static page
         run: python deploy/build_static.py --api https://example.invalid --out _site
+
+  page:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g playwright@1.62.1 && playwright install --with-deps chromium
+      - run: node --test tests/pins.test.mjs
+      - run: node tests/page.mjs
