@@ -1,451 +1,278 @@
-// Đọc hóa đơn: print a recorded read of a sample on arrival, read new photos through the API, and stick under each value
-// the strip of the photo it was read from. A torn-off slip goes onto the spike; the spike becomes a table.
-import { csv, money, table, total, tsv } from "./lib/pins.js";
-import { discard, print, stick, throwTo } from "./lib/printer.js";
+// Đọc hóa đơn: every receipt is a row of the table; the chosen one is shown with its photo, and each value stands beside
+// the strip of the photo it was read from, where it can be corrected. Two recorded samples are open on arrival.
+import { csv, fix, money, standing, table, total, tsv } from "./lib/pins.js";
 
 const API = (document.querySelector('meta[name="vndoc-api"]')?.content || "").replace(/\/$/, "");
-const MAX_SIDE = 2000;
-const STRIP_H = { seller: 38, address: 29, date: 34, time: 34, total: 52 }; // px, height of the strip under each value
-const MOST_PINS = 20;
-const NAMES = { seller: "Tên cửa hàng", address: "Địa chỉ", date: "Ngày", time: "Giờ", total: "Tổng tiền" };
-const SAMPLES = {
-  "ca-phe": { name: "Quán cà phê", image: "samples/ca-phe.jpg", result: "examples/ca-phe.json" },
-  "tap-hoa": { name: "Tạp hóa", image: "samples/tap-hoa.jpg", result: "examples/tap-hoa.json" },
+const MAX_SIDE = 2000, MOST = 20;
+const NAMES = { seller: "Cửa hàng", address: "Địa chỉ", date: "Ngày", time: "Giờ", total: "Tổng tiền" };
+const SAMPLES = [
+  { name: "Quán cà phê", image: "samples/ca-phe.jpg", result: "examples/ca-phe.json" },
+  { name: "Tạp hóa", image: "samples/tap-hoa.jpg", result: "examples/tap-hoa.json" },
+];
+const STANDING = {
+  match: ["ok", "Khớp dòng in"],
+  typed: ["ok", "Đã sửa tay"],
+  unmatched: ["warn", "Kiểm lại", "Không có dòng in nào trên ảnh khớp với giá trị này"],
+  unclear: ["warn", "Kiểm lại", "Chưa hiểu được giá trị vừa nhập"],
+  absent: ["none", "Không thấy"],
 };
 const ERRORS = {
   "too-large": "Ảnh lớn hơn 8 MB. Hãy chọn ảnh nhỏ hơn.",
   "too-many-pixels": "Ảnh có quá nhiều điểm ảnh. Hãy chọn ảnh nhỏ hơn.",
   "not-an-image": "Máy chủ không mở được tệp này như một ảnh JPG, PNG hay WebP.",
-  "visitor-hour": "Bạn đã dùng hết lượt đọc của giờ này. Hãy thử lại sau ít phút, hoặc xem các hóa đơn mẫu.",
-  "visitor-day": "Bạn đã dùng hết lượt đọc hôm nay. Các hóa đơn mẫu vẫn xem được.",
-  day: "Demo đã hết lượt đọc của hôm nay. Các hóa đơn mẫu vẫn xem được.",
+  "visitor-hour": "Bạn đã dùng hết lượt đọc của giờ này. Hãy thử lại sau ít phút.",
+  "visitor-day": "Bạn đã dùng hết lượt đọc hôm nay.",
+  day: "Demo đã hết lượt đọc của hôm nay.",
   "reader-failed": "Mô hình đọc không trả lời kịp. Hãy bấm đọc lại.",
 };
 
 const $ = (id) => document.getElementById(id);
-const frame = $("frame"), photo = $("photo"), boxes = $("boxes"), scan = $("scan"), bedCap = $("bed-cap");
-const statusEl = $("status"), statusText = $("status-text"), clock = $("clock");
-const paper = $("paper"), tearBtn = $("tear"), pinsEl = $("pins");
-const fieldsEl = $("fields"), meta = $("meta"), liveBtn = $("live"), copyBtn = $("copy"), file = $("file");
-const rows = [...document.querySelectorAll(".field")];
-const chips = [...document.querySelectorAll(".chip")];
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const narrow = matchMedia("(max-width: 820px)");
+const make = (tag, props = {}, ...inside) => {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...inside);
+  return el;
+};
+const photo = $("photo"), stage = $("stage"), viewer = $("viewer"), boxes = $("boxes"), file = $("file"), message = $("message");
+const lines = [...document.querySelectorAll(".field")];
 const sec = (v) => v.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const day = (iso) => iso.split("-").reverse().join("/");
 
-// what is on the bench: the image, where it came from, and the result shown for it
-let current = { blob: null, url: "", sample: null, result: null };
-let busy = false, warm = null, hot = null, tick = null;
-// every sample switch, upload and live read takes a ticket; only the newest may change the bench
-let ticket = 0;
+/** Newest first: { id, name, blob, url, sample, state: "wait" | "read" | "done" | "error", result, recorded, message } */
+let receipts = [];
+let chosen = null, field = null, reading = null, warm = null, serial = 0;
 
-function setStatus(state, text) {
-  statusEl.dataset.state = state;
-  statusText.textContent = text;
+// ------------------------------------------------------------------ the photo: fit, zoom, drag, look at one field
+const view = { k: 1, fit: 1, x: 0, y: 0 };
+function place(smooth = true) {
+  const w = photo.naturalWidth * view.k, h = photo.naturalHeight * view.k, W = viewer.clientWidth, H = viewer.clientHeight;
+  const hold = (at, size, room) => (size <= room ? (room - size) / 2 : Math.min(12, Math.max(room - size - 12, at)));
+  view.x = hold(view.x, w, W);
+  view.y = hold(view.y, h, H);
+  stage.classList.toggle("is-smooth", smooth);
+  stage.style.cssText = `width:${w}px; height:${h}px; transform:translate(${view.x}px, ${view.y}px)`;
+  viewer.classList.toggle("is-zoomed", view.k > view.fit * 1.01);
+  $("scale").textContent = `${Math.round((view.k / view.fit) * 100)}%`;
 }
-
-const footMsg = document.getElementById("foot-msg");
-function fail(text, { keep = "", retry = null } = {}) {
-  setStatus("error", text);
-  footMsg.textContent = keep ? `${text} ${keep}` : text;
-  if (retry) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "link-btn";
-    b.textContent = retry.label;
-    b.addEventListener("click", retry.run);
-    footMsg.append(" ", b);
+function whole(smooth = true) {
+  if (!photo.naturalWidth) return;
+  view.k = view.fit = Math.min((viewer.clientWidth - 24) / photo.naturalWidth, (viewer.clientHeight - 24) / photo.naturalHeight);
+  place(smooth);
+}
+/** The total stands far from its label: a wider look, reaching left, shows both. */
+const reach = (b) => Math.max(0, b[0] - 4 * (b[2] - b[0]));
+/** Zoom about a point of the viewer, by default its middle. */
+function zoom(by, px = viewer.clientWidth / 2, py = viewer.clientHeight / 2, smooth = true) {
+  const k = Math.min(view.fit * 6, Math.max(view.fit, view.k * by)), r = k / view.k;
+  Object.assign(view, { k, x: px - (px - view.x) * r, y: py - (py - view.y) * r });
+  place(smooth);
+}
+function lookAt(name) {
+  const all = chosen?.result?.fields[name]?.boxes ?? [];
+  if (!all.length) return whole();
+  const left = (b) => (name === "total" ? reach(b) : b[0]);
+  const x0 = Math.min(...all.map(left)), y0 = Math.min(...all.map((b) => b[1])), x1 = Math.max(...all.map((b) => b[2])), y1 = Math.max(...all.map((b) => b[3]));
+  view.k = Math.max(view.fit, Math.min(view.fit * 2.2, (viewer.clientWidth * 0.8) / (x1 - x0)));
+  view.x = viewer.clientWidth / 2 - ((x0 + x1) / 2) * view.k;
+  view.y = viewer.clientHeight / 2 - ((y0 + y1) / 2) * view.k;
+  place();
+}
+$("in").addEventListener("click", () => zoom(1.4));
+$("out").addEventListener("click", () => zoom(1 / 1.4));
+$("fit").addEventListener("click", () => pick(null));
+viewer.addEventListener("wheel", (e) => {
+  if (!e.ctrlKey && !e.metaKey && view.k <= view.fit * 1.01) return;
+  e.preventDefault();
+  if (e.ctrlKey || e.metaKey) {
+    const at = viewer.getBoundingClientRect();
+    return zoom(Math.exp(-e.deltaY / 200), e.clientX - at.left, e.clientY - at.top, false);
   }
-  footMsg.hidden = false;
-}
-function setBusy(on) {
-  footMsg.hidden = true;
-  busy = on;
-  fieldsEl.classList.toggle("is-busy", on);
-  fieldsEl.setAttribute("aria-busy", String(on));
-  scan.classList.toggle("is-on", on);
-  for (const b of [liveBtn, ...chips]) b.disabled = on;
-  if (on) for (const b of [copyBtn, tearBtn, ...rows]) b.disabled = true;
-  file.disabled = on;
-  document.getElementById("pick").setAttribute("aria-disabled", String(on));
-  clearInterval(tick);
-  clock.textContent = "";
-  if (on) {
-    const t0 = performance.now();
-    tick = setInterval(() => (clock.textContent = `${sec((performance.now() - t0) / 1000)} giây`), 100);
-  }
-}
+  view.x -= e.deltaX;
+  view.y -= e.deltaY;
+  place(false);
+}, { passive: false });
+let dragged = false;
+viewer.addEventListener("pointerdown", (e) => {
+  dragged = false;
+  if (e.button || view.k <= view.fit * 1.01) return;
+  let { clientX: x, clientY: y } = e;
+  const move = (m) => {
+    if (!dragged && Math.hypot(m.clientX - x, m.clientY - y) < 4) return;
+    dragged = true;
+    view.x += m.clientX - x;
+    view.y += m.clientY - y;
+    ({ clientX: x, clientY: y } = m);
+    place(false);
+  };
+  addEventListener("pointermove", move);
+  for (const end of ["pointerup", "pointercancel"]) addEventListener(end, () => removeEventListener("pointermove", move), { once: true });
+});
+new ResizeObserver(() => (field ? lookAt(field) : whole(false))).observe(viewer);
 
-// the server sleeps when nobody uses it; wake it once a visitor shows intent to read a photo of their own
-function wake() {
-  if (!warm) warm = fetch(`${API}/api/health`).then((r) => r.ok).catch(() => false);
-  return warm;
+/** Choose a field, on the photo and in the list at once; null shows the whole receipt. */
+function pick(name) {
+  field = name;
+  for (const b of boxes.children) b.classList.toggle("is-on", b.dataset.field === name);
+  boxes.classList.toggle("has-on", !!name && [...boxes.children].some((b) => b.dataset.field === name));
+  for (const li of lines) li.classList.toggle("is-on", li.dataset.field === name);
+  if (name) lookAt(name);
+  else whole();
 }
-for (const el of [$("pick"), file, liveBtn]) {
-  el.addEventListener("pointerenter", wake, { once: true });
-  el.addEventListener("focus", wake, { once: true });
-}
+const hint = (name) => { for (const b of boxes.children) b.classList.toggle("is-near", b.dataset.field === name); };
+boxes.addEventListener("click", (e) => !dragged && e.target.dataset.field && pick(field === e.target.dataset.field ? null : e.target.dataset.field));
 
-// upright (EXIF applied by the browser) and no larger than MAX_SIDE, so boxes match what is shown
-async function prepare(blob) {
-  const bmp = await createImageBitmap(blob, { imageOrientation: "from-image" });
-  const r = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bmp.width * r);
-  canvas.height = Math.round(bmp.height * r);
-  canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  bmp.close?.();
-  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("encode"))), "image/jpeg", 0.9));
-}
-
-async function putImage(url) {
-  photo.src = url;
-  await photo.decode().catch(() => {});
-}
-
-function clear() {
-  if (!paper.classList.contains("is-blank")) discard(paper, $("bench"));
-  paper.classList.add("is-blank");
-  copyBtn.disabled = tearBtn.disabled = true;
-  for (const li of rows) li.disabled = true;
-  focus(null);
-  boxes.replaceChildren();
-  meta.textContent = "";
-  for (const li of rows) {
-    li.querySelector(".val").textContent = "";
-    li.querySelector(".val").classList.remove("is-missing");
-    li.querySelector(".note").textContent = "";
-    li.querySelector(".crops").replaceChildren();
-  }
-}
-
-// ------------------------------------------------------------------ show a result
+// ------------------------------------------------------------------ the chosen receipt
 const pct = (v, of) => `${((v / of) * 100).toFixed(3)}%`;
 
-function strip(box, d, width, field) {
-  const [, y0, x1, y1] = box;
-  // the total often repeats a subtotal; reach left so the strip shows the label printed beside it
-  const x0 = field === "total" ? Math.max(0, box[0] - 4 * (box[2] - box[0])) : box[0];
-  const h = y1 - y0;
-  // a photo is never quite straight: a long strip needs room above and below
-  const padX = h * 0.15, padY = h * (field === "total" ? 0.4 : 0.04);
-  const s = Math.min(STRIP_H[field] / (h + 2 * padY), width / (x1 - x0 + 2 * padX));
-  const el = document.createElement("span");
-  el.className = "crop";
-  el.style.width = `${(x1 - x0 + 2 * padX) * s}px`;
-  el.style.height = `${(h + 2 * padY) * s}px`;
-  el.style.backgroundImage = `url("${current.url}")`;
-  el.style.backgroundSize = `${d.width * s}px auto`;
-  el.style.backgroundPosition = `${-(x0 - padX) * s}px ${-(y0 - padY) * s}px`;
+/** The strip of the photo a value was read from. */
+function strip(box, r, room, name) {
+  const [, y0, x1, y1] = box, x0 = name === "total" ? reach(box) : box[0], h = y1 - y0;
+  const padX = h * 0.15, padY = h * (name === "total" ? 0.75 : 0.04), W = x1 - x0 + 2 * padX, H = h + 2 * padY;
+  const s = Math.min(34 / H, room / W), el = make("span", { className: "crop" });
+  el.style.cssText = `width:${W * s}px; height:${H * s}px; background:url("${r.url}") ${-(x0 - padX) * s}px ${-(y0 - padY) * s}px / ${r.result.width * s}px auto`;
   return el;
 }
-
 function drawStrips() {
-  const d = current.result;
-  if (!d) return;
-  for (const li of rows) {
-    const f = d.fields[li.dataset.field];
-    const holder = li.querySelector(".crops");
-    const width = holder.parentElement.clientWidth;
-    holder.replaceChildren(...(f?.boxes || []).slice(0, 3).map((b) => strip(b, d, width, li.dataset.field)));
+  if (!chosen?.result) return;
+  for (const li of lines) {
+    const holder = li.querySelector(".crops"), name = li.dataset.field;
+    holder.replaceChildren(...(chosen.result.fields[name]?.boxes ?? []).slice(0, 3).map((b) => strip(b, chosen, holder.clientWidth, name)));
   }
 }
-new ResizeObserver(() => current.result && drawStrips()).observe(fieldsEl);
+const grow = (area) => {
+  area.style.height = "auto";
+  area.style.height = `${area.scrollHeight}px`;
+};
+new ResizeObserver(() => (drawStrips(), lines.forEach((li) => grow(li.querySelector("textarea"))))).observe($("fields"));
 
-function show(d, { recorded }) {
-  current.result = d;
-  current.recorded = recorded;
-  for (const [field, f] of Object.entries(d.fields)) {
-    f.boxes.forEach(([x0, y0, x1, y1], k) => {
-      const el = document.createElement("div");
-      el.className = "box";
-      el.dataset.field = field;
-      el.style.cssText = `left:${pct(x0, d.width)}; top:${pct(y0, d.height)}; width:${pct(x1 - x0, d.width)}; height:${pct(y1 - y0, d.height)}`;
-      if (k === 0) {
-        const tag = document.createElement("span");
-        tag.className = "tag";
-        tag.textContent = NAMES[field];
-        el.append(tag);
-        if (y0 / d.height < 0.05) el.classList.add("tag-below");
-      }
-      boxes.append(el);
-    });
+function drawStanding(li) {
+  const f = chosen?.result?.fields[li.dataset.field], state = li.querySelector(".state");
+  const [tone, words, why = ""] = f ? STANDING[standing(f)] : ["none", ""];
+  Object.assign(state, { className: `state ${tone}`, textContent: words, title: why });
+  const said = f?.value == null ? "" : li.dataset.field === "date" ? day(f.value) : li.dataset.field === "total" ? money(f.value) : "";
+  li.querySelector(".note").textContent = [said && said !== f.printed ? `= ${said}${li.dataset.field === "total" ? " đồng" : ""}` : "", why, f?.typed && f.read ? `máy đọc: ${f.read}` : ""].filter(Boolean).join(" · ");
+}
+function drawJson() {
+  const f = chosen?.result?.fields;
+  $("json").textContent = f ? JSON.stringify(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, { printed: v.printed, value: v.value, ...(v.typed && { corrected: true }), boxes: v.boxes }])), null, 2).replace(/\[\s+([\d.,\s]+?)\s+\]/g, (_, n) => `[${n.replace(/\s+/g, " ")}]`) : "";
+  $("copy").disabled = !f;
+}
+function say(text) {
+  message.textContent = text ?? "";
+  message.hidden = !text;
+}
+function drawStatus() {
+  const r = chosen, busy = r?.state === "read" || r?.state === "wait";
+  $("reading").setAttribute("aria-busy", String(busy));
+  viewer.classList.toggle("is-reading", r?.state === "read");
+  $("live").disabled = !r || busy;
+  $("live").textContent = r?.recorded ? "Đọc trực tiếp" : "Đọc lại";
+  const d = r?.result;
+  $("status").textContent = !r ? "" : r.state === "wait" ? "Đang chờ đến lượt" : r.state === "read" ? "Đang đọc" : d ? [r.recorded ? `ghi sẵn ngày ${day(r.recorded)}` : "", d.model, `${sec(d.latency_s.read)} giây`, `${d.cost_usd.toLocaleString("vi-VN", { maximumFractionDigits: 4 })} USD`].filter(Boolean).join(" · ") : "Chưa đọc được";
+  for (const el of document.querySelectorAll("[data-time]")) el.textContent = d ? ` (${sec(d.latency_s[el.dataset.time])} giây)` : "";
+}
+function drawResult() {
+  const d = chosen?.result, fields = d?.fields;
+  boxes.replaceChildren(...(d ? Object.entries(fields).flatMap(([name, f]) => f.boxes.map(([x0, y0, x1, y1]) => {
+    const el = make("div", { className: "box", title: NAMES[name] });
+    el.dataset.field = name;
+    el.style.cssText = `left:${pct(x0, d.width)}; top:${pct(y0, d.height)}; width:${pct(x1 - x0, d.width)}; height:${pct(y1 - y0, d.height)}`;
+    return el;
+  })) : []));
+  for (const li of lines) {
+    const area = li.querySelector("textarea");
+    area.value = fields?.[li.dataset.field]?.printed ?? "";
+    area.disabled = !d;
+    area.placeholder = d ? "Không thấy trên hóa đơn" : "";
+    if (!d) li.querySelector(".crops").replaceChildren();
+    drawStanding(li);
+    grow(area);
   }
-
-  rows.forEach((li) => {
-    const f = d.fields[li.dataset.field];
-    const val = li.querySelector(".val"), note = li.querySelector(".note");
-    if (!f || f.printed == null) {
-      val.textContent = "Không thấy trên hóa đơn";
-      val.classList.add("is-missing");
-      return;
-    }
-    val.textContent = f.printed;
-    const parts = [];
-    if (li.dataset.field === "date" && f.value) parts.push(`→ ${f.value}`);
-    if (li.dataset.field === "total" && f.value != null && money(f.value) !== f.printed) parts.push(`→ ${money(f.value)} đồng`);
-    note.textContent = parts.join(" · ");
-    if (!f.boxes.length) {
-      const w = document.createElement("span");
-      w.className = "warn";
-      w.textContent = `không thấy dòng in khớp trên ảnh, nên kiểm lại`;
-      note.append(" ", w);
-    }
-  });
-  copyBtn.disabled = tearBtn.disabled = false;
-  liveBtn.disabled = busy || !current.blob;
-  for (const li of rows) li.disabled = !d.fields[li.dataset.field]?.boxes?.length;
-
-  const r = d.latency_s;
-  const cost = d.cost_usd.toLocaleString("vi-VN", { maximumFractionDigits: 4 });
-  meta.textContent = `${d.model} · đọc ${sec(r.read)} giây · khoảng ${cost} USD`;
-  const longest = Math.max(r.read, r.locate);
-  for (const lap of document.querySelectorAll("[data-time]")) {
-    lap.style.setProperty("--t", r[lap.dataset.time] / longest);
-    lap.querySelector("span").textContent = `${sec(r[lap.dataset.time])} giây`;
-  }
-
-  paper.classList.remove("is-blank");
   drawStrips();
-  const marks = (field) => [...boxes.children].filter((b) => b.dataset.field === field);
-  if (reduced.matches) for (const b of boxes.children) b.classList.add("is-in");
-  else {
-    const pairs = rows.flatMap((li) => [...li.querySelector(".crops").children].map((crop, k) => ({ crop, box: marks(li.dataset.field)[k] })));
-    print(paper, [...rows, meta, $("edge")]);
-    stick(pairs, $("bench"), 900);
-  }
+  drawJson();
+  drawStatus();
+  say(chosen?.message ?? (d && Object.values(fields).every((f) => f.printed == null) ? "Không đọc được mục nào. Ảnh này có thể không phải hóa đơn, hoặc chữ quá mờ." : ""));
+}
+async function choose(r) {
+  chosen = r;
+  field = null;
+  $("blank").hidden = !!r;
+  $("photo-name").textContent = r ? (r.sample ? `${r.name} (hóa đơn mẫu tự vẽ)` : r.name) : "Ảnh hóa đơn";
+  drawResult();
+  drawList();
+  pick(null);
+  stage.hidden = true;
+  if (!r) return;
+  photo.src = r.url;
+  photo.alt = `Ảnh hóa đơn: ${r.name}`;
+  await photo.decode().catch(() => {});
+  if (chosen !== r) return;
+  stage.hidden = false;
+  whole(false);
 }
 
-// ------------------------------------------------------------------ samples: recorded, no server call
-async function openSample(key, { announce = true } = {}) {
-  if (busy) return;
-  const s = SAMPLES[key];
-  const mine = ++ticket;
-  setStatus("busy", "Đang mở ví dụ…");
-  let d, blob;
-  try {
-    [d, blob] = await Promise.all([
-      fetch(s.result).then((r) => (r.ok ? r.json() : Promise.reject())),
-      fetch(s.image).then((r) => (r.ok ? r.blob() : Promise.reject())),
-    ]);
-  } catch {
-    // nothing changes on the bench: selection, photo, values and JSON stay those of the previous receipt
-    if (mine !== ticket) return;
-    return fail(`Không mở được hóa đơn mẫu “${s.name}”. Hóa đơn đang hiện vẫn là hóa đơn trước.`, {
-      retry: { label: `Mở lại “${s.name}”`, run: () => openSample(key) },
-    });
-  }
-  // a newer action (an upload, another sample) started meanwhile: it owns the bench
-  if (mine !== ticket || busy) return;
-  try {
-    for (const c of chips) c.setAttribute("aria-pressed", String(c.dataset.sample === key));
-    clear();
-    footMsg.hidden = true;
-    release();
-    current = { blob, url: s.image, sample: key, result: null };
-    liveBtn.textContent = "Đọc trực tiếp ảnh này";
-    await putImage(s.image);
-    bedCap.textContent = `Hóa đơn mẫu tự vẽ, cửa hàng hư cấu: ${s.name}`;
-    show(d, { recorded: true });
-    const day = d.recorded.split("-").reverse().join("/");
-    setStatus("done", announce
-      ? `Kết quả ghi sẵn từ API ngày ${day}. Bấm một dòng để thấy nó in ở đâu.`
-      : `Tờ ví dụ, ghi sẵn từ API ngày ${day}. Bấm một dòng để thấy nó in ở đâu.`);
-  } catch {
-    fail("Không hiển thị được hóa đơn mẫu. Hãy tải lại trang.");
-  }
-}
-
-// ------------------------------------------------------------------ live read through the API
-async function readLive() {
-  if (busy || !current.blob) return;
-  const mine = ++ticket, sent = current;
-  const fromKeys = document.activeElement === liveBtn;
-  wake();
-  const prev = current.result, prevRecorded = current.recorded;
-  current.result = null;
-  clear();
-  setBusy(true);
-  const slow = setTimeout(() => setStatus("busy", "Máy chủ đang khởi động, lần đầu mất thêm khoảng mười giây…"), 4000);
-  setStatus("busy", "Đang đọc trực tiếp qua API…");
-  let ok = false;
-  try {
-    const body = new FormData();
-    body.append("image", current.blob, "receipt.jpg");
-    const res = await fetch(`${API}/api/read`, { method: "POST", body });
-    const data = await res.json().catch(() => ({}));
-    if (mine !== ticket || current !== sent) return;
-    if (!res.ok) throw new Error(ERRORS[data.detail] || `Máy chủ báo lỗi ${res.status}. Hãy thử lại.`);
-    clearTimeout(slow);
-    setBusy(false);
-    show(data, { recorded: false });
-    ok = true;
-    setStatus("done", "Đã đọc xong. Bấm một dòng để thấy nó in ở đâu.");
-    if (fromKeys) liveBtn.focus();
-  } catch (e) {
-    if (mine !== ticket || current !== sent) return;
-    clearTimeout(slow);
-    setBusy(false);
-    // keep what was on the bench, so a failed read never leaves it empty
-    if (prev) show(prev, { recorded: prevRecorded });
-    fail(e instanceof TypeError ? "Không kết nối được máy chủ demo. Hãy thử lại sau ít phút." : e.message, {
-      keep: prev ? "Các giá trị bên trên là của lần đọc trước." : "",
-    });
-    liveBtn.focus();
-  }
-  if (ok) liveBtn.textContent = "Đọc lại ảnh này";
-}
-
-const TYPES = ["image/jpeg", "image/png", "image/webp"];
-async function readFile(f) {
-  if (!f) return;
-  if (busy) return setStatus("busy", "Đang đọc một ảnh khác. Hãy chờ lượt này xong rồi gửi ảnh mới.");
-  if (!TYPES.includes(f.type)) return fail("Tệp này không phải ảnh JPG, PNG hay WebP. Hãy chọn ảnh khác.");
-  if (f.size > 25 * 1024 * 1024) return fail("Ảnh lớn hơn 25 MB. Hãy chọn ảnh nhỏ hơn.");
-  const mine = ++ticket;
-  let small;
-  try {
-    small = await prepare(f);
-  } catch {
-    if (mine !== ticket) return;
-    return fail("Trình duyệt không mở được ảnh này. Hãy chọn ảnh JPG hoặc PNG khác.");
-  }
-  // something newer (a sample, another file, a live read) started while this image was being prepared
-  if (mine !== ticket || busy) return;
-  for (const c of chips) c.setAttribute("aria-pressed", "false");
-  release();
-  const url = URL.createObjectURL(small);
-  current = { blob: small, url, sample: null, result: null };
-  clear();
-  await putImage(url);
-  if (mine !== ticket) return;
-  bedCap.textContent = "Ảnh của bạn, chỉ dùng cho lượt đọc này";
-  document.getElementById("bench").scrollIntoView({ block: "start", behavior: reduced.matches ? "auto" : "smooth" });
-  await readLive();
-}
-
-// ------------------------------------------------------------------ value ⇄ box
-function focus(field) {
-  hot = field;
-  frame.classList.toggle("is-focus", !!field);
-  for (const b of boxes.children) b.classList.toggle("is-hot", b.dataset.field === field);
-  for (const li of rows) li.setAttribute("aria-pressed", String(li.dataset.field === field));
-}
-for (const li of rows) {
-  li.addEventListener("click", () => {
-    if (!current.result) return;
-    focus(hot === li.dataset.field ? null : li.dataset.field);
-    // stacked layout: the photo is not beside the list, so bring the marked line into view
-    const box = narrow.matches ? boxes.querySelector(".box.is-hot") : null;
-    box?.scrollIntoView({ block: "center", behavior: reduced.matches ? "auto" : "smooth" });
+for (const li of lines) {
+  const area = li.querySelector("textarea"), name = li.dataset.field;
+  li.addEventListener("click", (e) => e.target !== area && chosen?.result && pick(field === name ? null : name));
+  li.addEventListener("pointerenter", () => hint(name));
+  li.addEventListener("pointerleave", () => hint(null));
+  area.addEventListener("focus", () => field !== name && pick(name));
+  area.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), area.blur()));
+  area.addEventListener("input", () => {
+    const f = chosen.result.fields[name];
+    f.first ??= { printed: f.printed, value: f.value };
+    const next = fix(name, area.value);
+    const same = next.printed === f.first.printed;
+    Object.assign(f, same ? f.first : next, { typed: !same, read: f.first.printed });
+    grow(area);
+    drawStanding(li);
+    drawJson();
+    drawList();
   });
-  li.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && current.result && !hot && peek(li.dataset.field));
-  li.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && !hot && peek(null));
 }
-// hover previews without taking the pinned choice
-function peek(field) {
-  frame.classList.toggle("is-focus", !!field);
-  for (const b of boxes.children) b.classList.toggle("is-hot", b.dataset.field === field);
-}
-boxes.addEventListener("click", (e) => {
-  const b = e.target.closest(".box");
-  if (!b) return;
-  focus(hot === b.dataset.field ? null : b.dataset.field);
-  rows.find((li) => li.dataset.field === b.dataset.field)?.focus({ preventScroll: true });
-});
-document.addEventListener("keydown", (e) => e.key === "Escape" && hot && focus(null));
-
-// ------------------------------------------------------------------ inputs
-for (const c of chips) c.addEventListener("click", () => openSample(c.dataset.sample));
-liveBtn.addEventListener("click", readLive);
-file.addEventListener("change", () => {
-  readFile(file.files[0]);
-  file.value = "";
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || $("about").open || !field) return;
+  document.activeElement?.blur();
+  pick(null);
 });
 
-// ------------------------------------------------------------------ tear off, put on the spike, take the table
-let pins = [];
-/** A photo of the visitor stays in memory only while it is shown or its slip is on the spike. */
-function release() {
-  if (current.url && !current.sample && !pins.some((p) => p.url === current.url)) URL.revokeObjectURL(current.url);
+// ------------------------------------------------------------------ all receipts
+function verdict(r) {
+  if (r.state === "wait") return ["none", "Đang chờ"];
+  if (r.state === "read") return ["none", `Đang đọc ${sec((performance.now() - reading.since) / 1000)} giây`];
+  if (!r.result) return ["warn", "Chưa đọc được"];
+  const odd = Object.keys(NAMES).filter((k) => !["match", "typed"].includes(standing(r.result.fields[k])));
+  return odd.length === 5 ? ["warn", "Không thấy mục nào"] : odd.length ? ["warn", `Kiểm lại ${odd.map((k) => NAMES[k].toLowerCase()).join(", ")}`] : ["ok", "Đủ 5 mục"];
 }
-function drawPins() {
-  pinsEl.replaceChildren(...pins.map((p) => {
-    const li = document.createElement("li"), open = document.createElement("button"), off = document.createElement("button");
-    li.style.setProperty("--turn", `${((p.id * 47) % 9) - 4}deg`);
-    const name = p.result.fields.seller?.printed ?? "Không rõ cửa hàng", sum = p.result.fields.total?.value;
-    open.type = off.type = "button";
-    open.className = "slip";
-    open.append(Object.assign(document.createElement("span"), { textContent: name }), Object.assign(document.createElement("b"), { textContent: sum == null ? "?" : money(sum) }));
-    open.addEventListener("click", () => reprint(p));
-    off.className = "off";
-    off.textContent = "×";
-    off.setAttribute("aria-label", `Gỡ tờ ${name}`);
-    off.addEventListener("click", () => {
-      pins = pins.filter((q) => q !== p);
-      if (p.url !== current.url && !p.sample) URL.revokeObjectURL(p.url);
-      drawPins();
-      (pinsEl.querySelector("button") ?? tearBtn).focus();
-    });
-    li.append(open, off);
-    return li;
+function drawList() {
+  $("list").replaceChildren(...receipts.map((r) => {
+    const f = r.result?.fields ?? {}, [tone, words] = verdict(r), name = f.seller?.printed ?? r.name;
+    const open = make("button", { type: "button", className: "open" }, make("img", { src: r.url, alt: "" }), make("span", { textContent: name }));
+    const drop = make("button", { type: "button", className: "drop", innerHTML: '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>' });
+    drop.setAttribute("aria-label", `Bỏ ${name} khỏi bảng`);
+    drop.addEventListener("click", (e) => (e.stopPropagation(), remove(r)));
+    if (r === chosen) open.setAttribute("aria-current", "true");
+    const row = make("tr", { className: r === chosen ? "is-on" : "" },
+      make("td", {}, open),
+      make("td", { textContent: f.date?.value ? day(f.date.value) : (f.date?.printed ?? "–") }),
+      make("td", { className: "t", textContent: f.time?.printed ?? "–" }),
+      make("td", { className: "num", textContent: f.total?.value != null ? money(f.total.value) : (f.total?.printed ?? "–") }),
+      make("td", { className: "c" }, make("span", { className: `state ${tone}`, textContent: words })),
+      make("td", {}, drop));
+    row.addEventListener("click", () => r !== chosen && choose(r).then(() => $("list").querySelector("[aria-current]")?.focus({ preventScroll: true })));
+    return row;
   }));
-  pinsEl.style.setProperty("--n", pins.length);
-  const { sum, unknown } = total(pins);
-  $("sum").textContent = pins.length
-    ? `${pins.length} tờ, cộng ${money(sum)} đồng${unknown ? `, ${unknown} tờ thiếu tổng tiền` : ""}`
-    : "Xé tờ giấy để ghim vào đây. Ghim nhiều tờ rồi lấy về một bảng.";
-  $("take").hidden = !pins.length;
+  const done = receipts.filter((r) => r.result), { sum, unknown } = total(done);
+  $("sum").textContent = done.length ? `${done.length} hóa đơn, cộng ${money(sum)} đồng${unknown ? `, ${unknown} tờ thiếu tổng tiền` : ""}` : "";
+  $("table").disabled = $("csv").disabled = !done.length;
 }
-function tear() {
-  if (busy || tearBtn.disabled || !current.result) return;
-  if (pins.length >= MOST_PINS) return setStatus("error", `Cây ghim đã đủ ${MOST_PINS} tờ. Lấy bảng về rồi gỡ bớt.`);
-  const pin = { ...current, id: Date.now() };
-  pins.unshift(pin);
-  drawPins();
-  const slip = pinsEl.firstElementChild;
-  if (!reduced.matches) throwTo(paper, slip, $("bench"));
-  paper.style.transform = "";
-  paper.classList.add("is-blank");
-  boxes.replaceChildren();
-  copyBtn.disabled = tearBtn.disabled = true;
-  for (const li of rows) li.disabled = true;
-  setStatus("done", "Đã ghim. Chọn ảnh tiếp theo, hoặc bấm tờ trên cây ghim để in lại.");
+function remove(r) {
+  const at = receipts.indexOf(r);
+  receipts = receipts.filter((x) => x !== r);
+  if (!r.sample) URL.revokeObjectURL(r.url);
+  if (r === chosen) choose(receipts[Math.min(at, receipts.length - 1)] ?? null);
+  else drawList();
+  ($("list").querySelectorAll(".drop")[Math.min(at, receipts.length - 1)] ?? $("samples")).focus();
 }
-async function reprint(p) {
-  if (busy) return;
-  const mine = ++ticket;
-  clear();
-  release();
-  current = { blob: p.blob, url: p.url, sample: p.sample, result: null };
-  for (const c of chips) c.setAttribute("aria-pressed", String(c.dataset.sample === p.sample));
-  await putImage(p.url);
-  if (mine !== ticket) return;
-  bedCap.textContent = p.sample ? `Hóa đơn mẫu tự vẽ, cửa hàng hư cấu: ${SAMPLES[p.sample].name}` : "Ảnh của bạn, chỉ dùng cho lượt đọc này";
-  show(p.result, { recorded: p.recorded });
-  setStatus("done", "Đã in lại tờ này.");
-}
-tearBtn.addEventListener("click", tear);
-
-/** The lower edge can be pulled: far enough and the slip comes off. */
-$("edge").addEventListener("pointerdown", (e) => {
-  if (tearBtn.disabled || e.button) return;
-  e.preventDefault();
-  const edge = e.currentTarget, x = e.clientX, y = e.clientY;
-  edge.setPointerCapture(e.pointerId);
-  const move = (m) => {
-    const dx = m.clientX - x, dy = Math.min(0, m.clientY - y);
-    paper.style.transform = `translate(${dx * 0.3}px, ${dy * 0.3}px) rotate(${Math.max(-9, Math.min(9, dx / 22))}deg)`;
-    if (Math.hypot(dx, dy) > 130) (stop(), tear());
-  };
-  const stop = () => {
-    edge.removeEventListener("pointermove", move);
-    paper.style.transform = "";
-  };
-  edge.addEventListener("pointermove", move);
-  for (const end of ["pointerup", "pointercancel"]) edge.addEventListener(end, stop, { once: true });
-});
-
 async function flash(button, work, done) {
   const label = button.textContent;
   try {
@@ -456,51 +283,135 @@ async function flash(button, work, done) {
   }
   setTimeout(() => (button.textContent = label), 1800);
 }
-$("table").addEventListener("click", (e) => flash(e.currentTarget, () => navigator.clipboard.writeText(tsv(table(pins))), "Đã chép, dán vào bảng tính"));
+const taken = () => table(receipts.filter((r) => r.result));
+$("copy").addEventListener("click", (e) => flash(e.currentTarget, () => navigator.clipboard.writeText($("json").textContent), "Đã sao chép"));
+$("table").addEventListener("click", (e) => flash(e.currentTarget, () => navigator.clipboard.writeText(tsv(taken())), "Đã chép, dán vào bảng tính"));
 $("csv").addEventListener("click", () => {
-  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv(table(pins))], { type: "text/csv" })), download: "hoa-don.csv" });
+  const a = make("a", { href: URL.createObjectURL(new Blob([csv(taken())], { type: "text/csv" })), download: "hoa-don.csv" });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
+// ------------------------------------------------------------------ reading, one photo at a time
+// the server sleeps when nobody uses it; wake it once a visitor shows intent to read a photo
+const wake = () => (warm ??= fetch(`${API}/api/health`).then((r) => r.ok).catch(() => false));
+for (const el of [$("pick"), file, $("live")]) for (const how of ["pointerenter", "focus"]) el.addEventListener(how, wake, { once: true });
+
+async function work() {
+  if (reading) return;
+  const r = receipts.findLast((x) => x.state === "wait");
+  if (!r) return;
+  r.state = "read";
+  reading = { since: performance.now() };
+  const tick = setInterval(drawList, 200);
+  const slow = setTimeout(() => chosen === r && say("Máy chủ đang khởi động, lần đầu mất thêm khoảng mười giây."), 4000);
+  const redraw = () => (r === chosen ? drawResult() : null, drawList());
+  redraw();
+  try {
+    const body = new FormData();
+    body.append("image", r.blob, "receipt.jpg");
+    const res = await fetch(`${API}/api/read`, { method: "POST", body });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(ERRORS[data.detail] || `Máy chủ báo lỗi ${res.status}. Hãy thử lại.`);
+    Object.assign(r, { state: "done", result: data, recorded: null, message: null });
+  } catch (e) {
+    // the values of an earlier read stay, and the reason stands above them
+    const why = e instanceof TypeError ? "Không kết nối được máy chủ demo. Hãy thử lại sau ít phút." : e.message;
+    Object.assign(r, { state: "error", message: r.result ? `${why} Các giá trị bên dưới là của lần đọc trước.` : why });
+  }
+  clearInterval(tick);
+  clearTimeout(slow);
+  reading = null;
+  redraw();
+  work();
+}
+$("live").addEventListener("click", () => {
+  Object.assign(chosen, { state: "wait", message: null });
+  drawResult();
+  work();
+});
+
+// upright (EXIF applied by the browser) and no larger than MAX_SIDE, so boxes match what is shown
+async function prepare(blob) {
+  const bmp = await createImageBitmap(blob, { imageOrientation: "from-image" });
+  const r = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+  const canvas = make("canvas", { width: Math.round(bmp.width * r), height: Math.round(bmp.height * r) });
+  canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close?.();
+  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("encode"))), "image/jpeg", 0.9));
+}
+async function add(files) {
+  const refused = [];
+  let first = null;
+  for (const f of files) {
+    if (receipts.length >= MOST) {
+      refused.push(`Bảng đã đủ ${MOST} hóa đơn. Tải bảng về rồi bỏ bớt.`);
+      break;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) refused.push(`${f.name}: không phải ảnh JPG, PNG hay WebP.`);
+    else if (f.size > 25 * 1024 * 1024) refused.push(`${f.name}: lớn hơn 25 MB.`);
+    else {
+      const blob = await prepare(f).catch(() => null);
+      if (!blob) refused.push(`${f.name}: trình duyệt không mở được ảnh này.`);
+      else {
+        const r = { id: ++serial, name: f.name || "Ảnh vừa dán", blob, url: URL.createObjectURL(blob), state: "wait" };
+        receipts.unshift(r);
+        first ??= r;
+      }
+    }
+  }
+  if (first) await choose(first);
+  if (refused.length) say(refused.join(" "));
+  work();
+}
+file.addEventListener("change", () => {
+  add([...file.files]);
+  file.value = "";
+});
 let depth = 0;
 const hasFile = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
-document.addEventListener("dragenter", (e) => {
-  if (!hasFile(e)) return;
-  depth++;
-  document.body.classList.add("is-dragging");
-  wake();
-});
-document.addEventListener("dragleave", () => {
-  if (--depth <= 0) {
-    depth = 0;
-    document.body.classList.remove("is-dragging");
-  }
-});
+const over = (on) => document.body.classList.toggle("is-dragging", on);
+document.addEventListener("dragenter", (e) => hasFile(e) && (depth++, over(true), wake()));
+document.addEventListener("dragleave", () => --depth <= 0 && ((depth = 0), over(false)));
 document.addEventListener("dragover", (e) => hasFile(e) && e.preventDefault());
 document.addEventListener("drop", (e) => {
   if (!hasFile(e)) return;
   e.preventDefault();
   depth = 0;
-  document.body.classList.remove("is-dragging");
-  readFile(e.dataTransfer.files[0]);
+  over(false);
+  add([...e.dataTransfer.files]);
 });
 document.addEventListener("paste", (e) => {
-  const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith("image/"));
-  if (f) readFile(f);
+  const images = [...(e.clipboardData?.files || [])].filter((x) => x.type.startsWith("image/"));
+  if (images.length) add(images);
 });
 
-copyBtn.addEventListener("click", async () => {
-  if (!current.result) return;
-  const out = Object.fromEntries(Object.entries(current.result.fields).map(([k, v]) => [k, { printed: v.printed, value: v.value, boxes: v.boxes }]));
-  const label = copyBtn;
+// ------------------------------------------------------------------ the rest of the page
+for (const b of document.querySelectorAll("[data-view]")) b.addEventListener("click", () => {
+  $("reading").dataset.show = b.dataset.view;
+  for (const x of document.querySelectorAll("[data-view]")) x.setAttribute("aria-pressed", String(x === b));
+  drawStrips();
+  for (const li of lines) grow(li.querySelector("textarea"));
+});
+$("about-open").addEventListener("click", () => $("about").showModal());
+$("about-close").addEventListener("click", () => $("about").close());
+$("about").addEventListener("click", (e) => { if (e.target === $("about")) $("about").close(); });
+
+async function openSamples() {
   try {
-    await navigator.clipboard.writeText(JSON.stringify(out, null, 2));
-    label.textContent = "Đã sao chép";
+    const get = async (path, how) => { const r = await fetch(path); if (!r.ok) throw new Error(path); return r[how](); };
+    const all = await Promise.all(SAMPLES.map(async (s) => {
+      const [result, blob] = await Promise.all([get(s.result, "json"), get(s.image, "blob")]);
+      return { id: ++serial, name: s.name, blob, url: s.image, sample: true, state: "done", result, recorded: result.recorded };
+    }));
+    receipts.push(...all);
+    if (!chosen) await choose(all[0]);
+    else drawList();
   } catch {
-    label.textContent = "Trình duyệt chặn sao chép";
+    if (!chosen) choose(null);
+    say("Không tải được hóa đơn mẫu. Bạn vẫn có thể thêm ảnh của mình.");
   }
-  setTimeout(() => (label.textContent = "Sao chép JSON"), 1800);
-});
-
-openSample("ca-phe", { announce: false });
+  document.documentElement.dataset.ready = "true";
+}
+$("samples").addEventListener("click", openSamples);
+openSamples();
