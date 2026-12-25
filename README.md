@@ -102,4 +102,4 @@ Deploy: `modal deploy deploy/modal_app.py`, then `python deploy/build_static.py 
 
 ## Licences
 
-Code: Apache 2.0 (`LICENSE`). MC-OCR 2021 images and annotations are not redistributed here; the sample receipts in `web/samples/` are drawn by `deploy/sample_receipts.py` for invented shops. RapidOCR and the PP-OCR models are Apache 2.0. Ultralytics (AGPL-3.0) is installed only inside the Kaggle training job and is not part of this repository. Fonts: Handjet (a static cut) and Sono, both SIL OFL.
+Code: Apache 2.0 (`LICENSE`). MC-OCR 2021 images and annotations are not redistributed here; the sample receipts in `web/samples/` are drawn by `deploy/sample_receipts.py` for invented shops. RapidOCR and the PP-OCR models are Apache 2.0. Ultralytics (AGPL-3.0) is installed only inside the Kaggle training job and is not part of this repository. Fonts: Be Vietnam Pro, Sono and Handjet (a static cut), all SIL OFL.
